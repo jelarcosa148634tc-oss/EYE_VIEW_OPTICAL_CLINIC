@@ -13,12 +13,12 @@ const money = value => new Intl.NumberFormat('en-PH', {
 }).format(Number(value || 0));
 
 const statusClass = status => ({
-  pending: 'bg-warning-subtle text-warning-emphasis',
-  processing: 'bg-primary-subtle text-primary',
-  ready: 'bg-info-subtle text-info-emphasis',
+  pending: 'bg-secondary-subtle text-secondary',
+  processing: 'bg-warning-subtle text-warning-emphasis',
+  ready: 'bg-primary-subtle text-primary',
   completed: 'bg-success-subtle text-success',
-  cancelled: 'bg-danger-subtle text-danger'
-}[status] || 'bg-secondary-subtle text-secondary');
+  cancelled: 'bg-secondary-subtle text-secondary'
+}[String(status || '').toLowerCase()] || 'bg-secondary-subtle text-secondary');
 
 const nextStatuses = {
   pending: ['processing', 'cancelled'],
@@ -82,7 +82,10 @@ export async function renderOrders(profile, navigate) {
         </td>
         <td style="min-width:100px">
           <input class="form-control form-control-sm cart-quantity"
-            type="number" min="1" value="${quantity}" data-index="${index}">
+            type="number" min="1" max="${Number(product?.stock_quantity || 0)}"
+            value="${quantity}" data-index="${index}"
+            ${Number(product?.stock_quantity || 0) < 1 ? 'disabled' : ''}
+            title="Available stock: ${Number(product?.stock_quantity || 0)}">
         </td>
         <td class="text-end">${money(price)}</td>
         <td class="text-end">${money(price * quantity)}</td>
@@ -309,7 +312,17 @@ export async function renderOrders(profile, navigate) {
     document.querySelectorAll('.cart-quantity').forEach(input => {
       input.addEventListener('change', event => {
         const index = Number(event.target.dataset.index);
-        cart[index].quantity = Math.max(1, Number(event.target.value || 1));
+        const product = products.find(p => String(p.id) === String(cart[index].product_id));
+        const stock = Number(product?.stock_quantity || 0);
+        const requested = Math.floor(Number(event.target.value || 1));
+
+        if (requested > stock) {
+          alert(`Insufficient stock for "${product?.name || 'this product'}". Only ${stock} available.`);
+          cart[index].quantity = Math.max(1, stock);
+        } else {
+          cart[index].quantity = Math.max(1, requested);
+        }
+
         renderPage();
       });
     });
@@ -348,6 +361,21 @@ export async function renderOrders(profile, navigate) {
         return alert('Please select a product and valid quantity for every row.');
       }
       if (discount < 0) return alert('Discount cannot be negative.');
+
+      const requestedByProduct = new Map();
+
+      for (const item of items) {
+        const product = products.find(p => Number(p.id) === item.product_id);
+        if (!product) return alert('One of the selected products is no longer available.');
+
+        const totalRequested = (requestedByProduct.get(item.product_id) || 0) + item.quantity;
+        requestedByProduct.set(item.product_id, totalRequested);
+
+        const stock = Number(product.stock_quantity || 0);
+        if (totalRequested > stock) {
+          return alert(`Insufficient stock for "${product.name}". Requested: ${totalRequested}, available: ${stock}. Please reduce the quantity.`);
+        }
+      }
 
       const subtotal = cart.reduce((sum, item) => {
         const p = products.find(x => String(x.id) === String(item.product_id));

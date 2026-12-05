@@ -13,10 +13,10 @@ const money = value => new Intl.NumberFormat('en-PH', {
 }).format(Number(value || 0));
 
 const statusInfo = {
-  received: { label: 'Received', class: 'bg-warning-subtle text-warning-emphasis' },
-  repairing: { label: 'In Progress', class: 'bg-primary-subtle text-primary' },
-  ready: { label: 'Ready for Pickup', class: 'bg-success-subtle text-success' },
-  released: { label: 'Released', class: 'bg-secondary-subtle text-secondary' }
+  received: { label: 'Received', class: 'bg-secondary-subtle text-secondary' },
+  repairing: { label: 'In Progress', class: 'bg-warning-subtle text-warning-emphasis' },
+  ready: { label: 'Ready for Pickup', class: 'bg-primary-subtle text-primary' },
+  released: { label: 'Released', class: 'bg-success-subtle text-success' }
 };
 
 const nextStatuses = {

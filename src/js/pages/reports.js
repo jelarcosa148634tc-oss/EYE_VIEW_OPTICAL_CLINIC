@@ -341,7 +341,7 @@ export async function renderReports(profile, navigate) {
                     <tr>
                       <td>${escapeHtml(o.order_number)}</td>
                       <td>${o.created_at ? new Date(o.created_at).toLocaleDateString('en-PH') : '—'}</td>
-                      <td><span class="badge bg-secondary-subtle text-secondary">${escapeHtml(o.status)}</span></td>
+                      <td><span class="badge ${{pending: 'bg-secondary-subtle text-secondary', processing: 'bg-warning-subtle text-warning-emphasis', ready: 'bg-primary-subtle text-primary', completed: 'bg-success-subtle text-success', cancelled: 'bg-secondary-subtle text-secondary'}[String(o.status || 'pending').toLowerCase()] || 'bg-secondary-subtle text-secondary'}">${escapeHtml(o.status)}</span></td>
                       <td class="text-end">${money(o.total)}</td>
                     </tr>
                   `).join('') : `

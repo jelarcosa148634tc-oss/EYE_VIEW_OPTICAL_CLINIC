@@ -54,7 +54,7 @@ export async function renderProducts(profile, goBack) {
         <div class="row g-2 mb-3">
           <div class="col-12 col-md-7">
             <input id="productSearch" class="form-control"
-              placeholder="Search product name or SKU...">
+              placeholder="Search product name...">
           </div>
           <div class="col-12 col-md-5">
             <select id="typeFilter" class="form-select">
@@ -105,7 +105,7 @@ export async function renderProducts(profile, goBack) {
 async function loadProducts() {
   const [productResult, categoryResult] = await Promise.all([
     supabase.from('products')
-      .select('id,name,description,category_id,product_type,sku,barcode,price,stock_quantity,low_stock_threshold,image_url,is_active,created_at')
+      .select('id,name,description,category_id,product_type,barcode,price,stock_quantity,low_stock_threshold,image_url,is_active,created_at')
       .order('created_at', { ascending: false }),
 
     supabase.from('categories')
@@ -135,8 +135,7 @@ function renderTable() {
 
   const filtered = products.filter(product => {
     const matchesSearch =
-      product.name.toLowerCase().includes(search) ||
-      String(product.sku || '').toLowerCase().includes(search);
+      product.name.toLowerCase().includes(search);
 
     const matchesType = type === 'all' || product.product_type === type;
 
@@ -169,7 +168,6 @@ function renderTable() {
             </div>
             <div>
               <strong>${esc(product.name)}</strong>
-              <div class="small text-muted">${esc(product.sku || 'No SKU')}</div>
             </div>
           </div>
         </td>
@@ -230,12 +228,6 @@ function showProductForm(product = null) {
               value="${esc(product?.name || '')}" placeholder="Product name">
           </div>
 
-          <div class="col-12 col-md-6">
-            <label class="form-label">SKU</label>
-            <input class="form-control" name="sku"
-              value="${esc(product?.sku || '')}" placeholder="Product SKU">
-          </div>
-
           <div class="col-12 col-md-4">
             <label class="form-label">Product Type *</label>
             <select class="form-select" name="product_type" required>
@@ -254,7 +246,11 @@ function showProductForm(product = null) {
               <button class="btn btn-outline-primary" type="button" id="addCategoryBtn" title="Add Category">
                 <i class="bi bi-plus-lg"></i>
               </button>
+              <button class="btn btn-outline-secondary" type="button" id="manageCategoriesBtn" title="Manage Categories">
+                <i class="bi bi-tags"></i>
+              </button>
             </div>
+            <div id="categoryManagerArea" class="mt-2" style="display:none"></div>
             <div id="newCategoryArea" class="mt-2" style="display:none">
               <div class="input-group">
                 <input class="form-control" id="newCategoryName" maxlength="100" placeholder="Enter category name">
@@ -330,8 +326,16 @@ function showProductForm(product = null) {
 
   document.querySelector('#addCategoryBtn').addEventListener('click', () => {
     const area = document.querySelector('#newCategoryArea');
-    area.style.display = 'block';
+    area.style.display = area.style.display === 'none' ? 'block' : 'none';
     document.querySelector('#newCategoryName').focus();
+  });
+
+  document.querySelector('#manageCategoriesBtn').addEventListener('click', () => {
+    const area = document.querySelector('#categoryManagerArea');
+    const isHidden = area.style.display === 'none';
+    area.style.display = isHidden ? 'block' : 'none';
+
+    if (isHidden) renderCategoryManager();
   });
 
   document.querySelector('#saveCategoryBtn').addEventListener('click', saveNewCategory);
@@ -410,6 +414,97 @@ async function saveNewCategory() {
   showMessage('Category added successfully. It is now selected.', 'success');
 }
 
+function renderCategoryManager() {
+  const area = document.querySelector('#categoryManagerArea');
+  if (!area) return;
+
+  area.innerHTML = `
+    <div class="border rounded p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <strong>Manage Categories</strong>
+        <small class="text-muted">${categories.length} categories</small>
+      </div>
+      ${categories.length ? categories.map(category => `
+        <div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom">
+          <span>${esc(category.name)}</span>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-danger delete-category-btn"
+            data-id="${category.id}"
+            title="Delete ${esc(category.name)}">
+            <i class="bi bi-trash"></i> Delete
+          </button>
+        </div>
+      `).join('') : '<p class="text-muted small mb-0">No categories available.</p>'}
+    </div>
+  `;
+
+  area.querySelectorAll('.delete-category-btn').forEach(button => {
+    button.addEventListener('click', () => {
+      deleteCategory(Number(button.dataset.id));
+    });
+  });
+}
+
+async function deleteCategory(categoryId) {
+  const category = categories.find(item => item.id === categoryId);
+  if (!category) return;
+
+  if (!window.confirm(
+    `Delete the category "${category.name}"? This action cannot be undone.`
+  )) return;
+
+  const button = document.querySelector(
+    `.delete-category-btn[data-id="${categoryId}"]`
+  );
+
+  if (button) {
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+  }
+
+  const { count, error: countError } = await supabase
+    .from('products')
+    .select('id', { count: 'exact', head: true })
+    .eq('category_id', categoryId);
+
+  if (countError) {
+    showMessage(countError.message, 'danger');
+    renderCategoryManager();
+    return;
+  }
+
+  if (count > 0) {
+    showMessage(
+      `Cannot delete "${category.name}" because ${count} product(s) are assigned to it. Reassign those products first.`,
+      'warning'
+    );
+    renderCategoryManager();
+    return;
+  }
+
+  const { error } = await supabase
+    .from('categories')
+    .delete()
+    .eq('id', categoryId);
+
+  if (error) {
+    showMessage(error.message, 'danger');
+    renderCategoryManager();
+    return;
+  }
+
+  categories = categories.filter(item => item.id !== categoryId);
+
+  const categorySelect = document.querySelector('#productCategory');
+  if (categorySelect) {
+    categorySelect.innerHTML = renderCategoryOptions(categorySelect.value);
+  }
+
+  renderCategoryManager();
+  showMessage(`Category "${category.name}" deleted successfully.`, 'success');
+}
+
 function closeForm() {
   editingId = null;
   document.querySelector('#productFormArea').innerHTML = '';
@@ -436,7 +531,6 @@ async function saveProduct(event) {
 
   const product = {
     name: String(values.get('name')).trim(),
-    sku: String(values.get('sku') || '').trim() || null,
     product_type: values.get('product_type'),
     category_id: values.get('category_id') ? Number(values.get('category_id')) : null,
     barcode: String(values.get('barcode') || '').trim() || null,
@@ -517,9 +611,16 @@ async function deleteProduct(id) {
 }
 
 function showMessage(message, type) {
-  document.querySelector('#productMessage').innerHTML = `
-    <div class="alert alert-${type} alert-dismissible fade show">
+  const area = document.querySelector('#productMessage');
+  if (!area) return;
+
+  area.innerHTML = `
+    <div class="alert alert-${type} alert-dismissible fade show" role="alert">
       ${esc(message)}
-      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      <button type="button" class="btn-close" aria-label="Close"></button>
     </div>`;
+
+  area.querySelector('.btn-close').addEventListener('click', () => {
+    area.innerHTML = '';
+  });
 }

@@ -94,14 +94,14 @@ export async function renderCustomers(profile, navigate) {
         </div>
 
         <div class="table-responsive">
-          <table class="table align-middle">
+          <table class="table align-middle" style="table-layout:fixed;width:100%;">
             <thead>
               <tr>
-                <th>Customer</th>
-                <th>Phone</th>
-                <th>Email</th>
-                <th>Registered</th>
-                <th>Actions</th>
+                <th style="width:25%;">Customer</th>
+                <th style="width:17%;">Phone</th>
+                <th style="width:23%;">Email</th>
+                <th style="width:20%;">Registered</th>
+                <th style="width:15%;">Actions</th>
               </tr>
             </thead>
             <tbody id="customersTable">
@@ -138,7 +138,7 @@ async function loadCustomers() {
 
   const { data, error } = await supabase
     .from('customers')
-    .select('id,full_name,phone,email,address,created_at')
+    .select('id,full_name,phone,email,address,age,occupation,senior_pwd_id,created_at')
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -222,12 +222,12 @@ function renderTable() {
                style="width:38px;height:38px;flex-shrink:0;">
             <i class="bi bi-person"></i>
           </div>
-          <strong>${esc(customer.full_name)}</strong>
+          <button type="button" class="btn btn-link p-0 text-decoration-none fw-bold patient-name-link" data-id="${customer.id}">${esc(customer.full_name)}</button>
         </div>
       </td>
       <td>${esc(customer.phone || '—')}</td>
-      <td>${esc(customer.email || '—')}</td>
-      <td>${customer.created_at ? new Date(customer.created_at).toLocaleDateString('en-PH') : '—'}</td>
+      <td style="overflow-wrap:anywhere;white-space:normal;">${esc(customer.email || '—')}</td>
+      <td style="white-space:normal;">${customer.created_at ? new Date(customer.created_at).toLocaleDateString('en-PH') : '—'}</td>
       <td>
         <div class="d-flex gap-1">
           <button class="btn btn-sm btn-outline-primary view-customer"
@@ -244,6 +244,13 @@ function renderTable() {
   `).join('');
 
   document.querySelectorAll('.view-customer').forEach(button => {
+    button.addEventListener('click', () => {
+      const customer = customers.find(c => c.id === Number(button.dataset.id));
+      if (customer) viewCustomer(customer);
+    });
+  });
+
+  document.querySelectorAll('.patient-name-link').forEach(button => {
     button.addEventListener('click', () => {
       const customer = customers.find(c => c.id === Number(button.dataset.id));
       if (customer) viewCustomer(customer);
@@ -304,6 +311,21 @@ function showCustomerForm(customer = null) {
               value="${esc(customer?.address || '')}"
               placeholder="Enter complete address">
           </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label">Age</label>
+            <input class="form-control" name="age" type="number" min="0" max="130"
+              value="${esc(customer?.age ?? '')}" placeholder="Enter age">
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label">Occupation</label>
+            <input class="form-control" name="occupation" maxlength="150"
+              value="${esc(customer?.occupation || '')}" placeholder="Enter occupation">
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label">Senior / PWD ID</label>
+            <input class="form-control" name="senior_pwd_id" maxlength="100"
+              value="${esc(customer?.senior_pwd_id || '')}" placeholder="Enter ID number">
+          </div>
         </div>
 
         <div class="d-flex flex-wrap gap-2 mt-4">
@@ -340,6 +362,9 @@ async function saveCustomer(event) {
   values.phone = values.phone.trim() || null;
   values.email = values.email.trim() || null;
   values.address = values.address.trim() || null;
+  values.age = values.age ? Number(values.age) : null;
+  values.occupation = values.occupation.trim() || null;
+  values.senior_pwd_id = values.senior_pwd_id.trim() || null;
 
   if (!values.full_name) {
     showMessage('Customer name is required.', 'danger');
@@ -400,22 +425,59 @@ async function viewCustomer(customer) {
         <p class="text-muted mb-0">Customer #${customer.id}</p>
       </div>
 
-      <div class="row g-3 border-top pt-3">
-        <div class="col-12 col-md-4">
-          <small class="text-muted d-block">Phone</small>
-          <strong>${esc(customer.phone || 'Not provided')}</strong>
-        </div>
-        <div class="col-12 col-md-4">
-          <small class="text-muted d-block">Email</small>
-          <strong>${esc(customer.email || 'Not provided')}</strong>
-        </div>
-        <div class="col-12 col-md-4">
-          <small class="text-muted d-block">Registered</small>
-          <strong>${customer.created_at ? new Date(customer.created_at).toLocaleDateString('en-PH') : '—'}</strong>
-        </div>
-        <div class="col-12">
-          <small class="text-muted d-block">Address</small>
-          <strong>${esc(customer.address || 'Not provided')}</strong>
+      <div class="border-top pt-4">
+        <h5 class="card-heading mb-3">Patient Information</h5>
+        <div class="row g-3">
+
+          <div class="col-12 col-md-6 col-lg-4">
+            <div class="border rounded-3 p-3 h-100">
+              <small class="text-muted d-block mb-1">Phone Number</small>
+              <strong>${esc(customer.phone || 'Not provided')}</strong>
+            </div>
+          </div>
+
+          <div class="col-12 col-md-6 col-lg-4">
+            <div class="border rounded-3 p-3 h-100">
+              <small class="text-muted d-block mb-1">Email Address</small>
+              <strong style="overflow-wrap:anywhere;">${esc(customer.email || 'Not provided')}</strong>
+            </div>
+          </div>
+
+          <div class="col-12 col-md-6 col-lg-4">
+            <div class="border rounded-3 p-3 h-100">
+              <small class="text-muted d-block mb-1">Registered Date</small>
+              <strong>${customer.created_at ? new Date(customer.created_at).toLocaleDateString('en-PH') : '—'}</strong>
+            </div>
+          </div>
+
+          <div class="col-12 col-md-6 col-lg-4">
+            <div class="border rounded-3 p-3 h-100">
+              <small class="text-muted d-block mb-1">Address</small>
+              <strong>${esc(customer.address || 'Not provided')}</strong>
+            </div>
+          </div>
+
+          <div class="col-12 col-md-6 col-lg-4">
+            <div class="border rounded-3 p-3 h-100">
+              <small class="text-muted d-block mb-1">Age</small>
+              <strong>${esc(customer.age ?? 'Not provided')}</strong>
+            </div>
+          </div>
+
+          <div class="col-12 col-md-6 col-lg-4">
+            <div class="border rounded-3 p-3 h-100">
+              <small class="text-muted d-block mb-1">Occupation</small>
+              <strong>${esc(customer.occupation || 'Not provided')}</strong>
+            </div>
+          </div>
+
+          <div class="col-12 col-md-6 col-lg-4">
+            <div class="border rounded-3 p-3 h-100">
+              <small class="text-muted d-block mb-1">Senior / PWD ID</small>
+              <strong>${esc(customer.senior_pwd_id || 'Not provided')}</strong>
+            </div>
+          </div>
+
         </div>
       </div>
 
@@ -433,6 +495,24 @@ async function viewCustomer(customer) {
           Loading order history...
         </div>
       </div>
+
+      <hr class="my-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="card-heading mb-1">Patient Examination Records</h5>
+          <small class="text-muted">Examination history and prescription details.</small>
+        </div>
+        <button class="btn btn-primary btn-sm" id="addPatientRecord">
+          <i class="bi bi-plus-lg"></i> Add Examination
+        </button>
+      </div>
+      <div id="patientRecordForm" class="mt-3"></div>
+      <div id="patientRecordsList" class="mt-3">
+        <div class="text-center text-muted py-3">
+          <span class="spinner-border spinner-border-sm me-2"></span>
+          Loading patient records...
+        </div>
+      </div>
     </div>
   `;
 
@@ -441,6 +521,12 @@ async function viewCustomer(customer) {
   });
 
   area.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  document.querySelector('#addPatientRecord').addEventListener('click', () => {
+    showPatientRecordForm(customer);
+  });
+
+  loadPatientRecords(customer);
 
   const { data: orders, error } = await supabase
     .from('orders')
@@ -487,7 +573,7 @@ async function viewCustomer(customer) {
             <tr>
               <td><strong>${esc(order.order_number || '#' + order.id)}</strong></td>
               <td>${order.created_at ? new Date(order.created_at).toLocaleDateString('en-PH') : '—'}</td>
-              <td><span class="badge bg-secondary">${esc(order.status || 'Pending')}</span></td>
+              <td><span class="badge ${{pending: 'bg-secondary-subtle text-secondary', processing: 'bg-warning-subtle text-warning-emphasis', ready: 'bg-primary-subtle text-primary', completed: 'bg-success-subtle text-success', cancelled: 'bg-secondary-subtle text-secondary'}[String(order.status || 'pending').toLowerCase()] || 'bg-secondary-subtle text-secondary'}">${esc(order.status || 'Pending')}</span></td>
               <td>${peso(order.total)}</td>
             </tr>
           `).join('')}
@@ -498,6 +584,403 @@ async function viewCustomer(customer) {
       ${orders.length} order${orders.length === 1 ? '' : 's'} found
     </div>
   `;
+}
+
+
+function recordField(label, name, type = 'number', step = '0.25') {
+  const stepAttr = type === 'number' ? ` step="${step}"` : '';
+  return `
+    <div class="col-12 col-md-3">
+      <label class="form-label">${label}</label>
+      <input class="form-control" name="${name}" type="${type}"${stepAttr}>
+    </div>
+  `;
+}
+
+function showPatientRecordForm(customer, record = null) {
+  const area = document.querySelector('#patientRecordForm');
+
+  area.innerHTML = `
+    <div class="border rounded-3 p-3">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="mb-0">${record ? "Edit Examination Slip" : "New Examination Slip"}</h6>
+        <button type="button" class="btn-close" id="closePatientRecordForm"></button>
+      </div>
+
+      <form id="patientRecordFormElement">
+        <div class="row g-3">
+          <div class="col-12 col-md-4">
+            <label class="form-label">Date Examined</label>
+            <input class="form-control" name="exam_date" type="date"
+              value="${new Date().toISOString().slice(0, 10)}" required>
+          </div>
+
+          <div class="col-12">
+            <h6 class="text-primary border-bottom pb-2">Prescription / Eye Examination</h6>
+          </div>
+          ${recordField('RX Distance OD', 'rx_distance_od')}
+          ${recordField('RX Distance OS', 'rx_distance_os')}
+          ${recordField('Visual Acuity Distance OD', 'visual_acuity_distance_od', 'text')}
+          ${recordField('Visual Acuity Distance OS', 'visual_acuity_distance_os', 'text')}
+          ${recordField('RX Near OD', 'rx_near_od')}
+          ${recordField('RX Near OS', 'rx_near_os')}
+          ${recordField('Visual Acuity Near OD', 'visual_acuity_near_od', 'text')}
+          ${recordField('Visual Acuity Near OS', 'visual_acuity_near_os', 'text')}
+          ${recordField('Final RX OD', 'final_rx_od')}
+          ${recordField('Final RX OS', 'final_rx_os')}
+          ${recordField('Pupil Distance (PD)', 'pupil_distance')}
+
+          <div class="col-12">
+            <h6 class="text-primary border-bottom pb-2">Lens and Frame</h6>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label">Lens Name</label>
+            <input class="form-control" name="lens_name">
+          </div>
+          ${recordField('Lens Price', 'lens_price', 'number', '0.01')}
+          <div class="col-12 col-md-6">
+            <label class="form-label">Frame Name</label>
+            <input class="form-control" name="frame_name">
+          </div>
+          ${recordField('Frame Price', 'frame_price', 'number', '0.01')}
+
+          <div class="col-12">
+            <h6 class="text-primary border-bottom pb-2">Contact Lenses</h6>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label">Contact RX Distance</label>
+            <input class="form-control" name="contact_rx_distance">
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label">Contact OD</label>
+            <input class="form-control" name="contact_od">
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label">Contact OS</label>
+            <input class="form-control" name="contact_os">
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label">Contact Color</label>
+            <input class="form-control" name="contact_color">
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label">Contact Brand</label>
+            <input class="form-control" name="contact_brand">
+          </div>
+          ${recordField('Contact Price', 'contact_price', 'number', '0.01')}
+
+          <div class="col-12">
+            <h6 class="text-primary border-bottom pb-2">Clinical Notes</h6>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label">Management</label>
+            <textarea class="form-control" name="management" rows="2"></textarea>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label">Follow-up Visitation</label>
+            <textarea class="form-control" name="followup_visitation" rows="2"></textarea>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label">Chief Complaint</label>
+            <textarea class="form-control" name="chief_complaint" rows="2"></textarea>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label">Medical History</label>
+            <textarea class="form-control" name="medical_history" rows="2"></textarea>
+          </div>
+
+          <div class="col-12">
+            <h6 class="text-primary border-bottom pb-2">Checkup and Purchase</h6>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label">Purchase Type</label>
+            <select class="form-select" name="purchase_type" id="patientPurchaseType">
+              <option value="frames_only">Frames Only</option>
+              <option value="anti_rad">Anti-Rad Glasses</option>
+              <option value="reading_glasses">Reading Glasses</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label">Checkup Status</label>
+            <select class="form-select" name="checkup_status">
+              <option value="with_checkup">With Checkup</option>
+              <option value="without_checkup">Without Checkup</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label">Checkup Fee (₱)</label>
+            <input class="form-control" name="checkup_fee" id="patientCheckupFee"
+              type="number" min="0" step="0.01" value="0">
+          </div>
+          <div class="col-12">
+            <small class="text-muted">
+              Frames only has a free checkup. Enter the clinic's applicable fee for anti-rad or reading glasses.
+            </small>
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary" id="savePatientRecord">
+            <i class="bi bi-save"></i> Save Examination
+          </button>
+          <button type="button" class="btn btn-outline-secondary" id="cancelPatientRecord">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  if (record) {
+    const form = document.querySelector('#patientRecordFormElement');
+
+    Object.entries(record).forEach(([key, value]) => {
+      const field = form.elements.namedItem(key);
+      if (field) field.value = value ?? '';
+    });
+
+    document.querySelector('#savePatientRecord').innerHTML =
+      '<i class="bi bi-save"></i> Update Examination';
+  }
+
+  const close = () => { area.innerHTML = ''; };
+  document.querySelector('#closePatientRecordForm').addEventListener('click', close);
+  document.querySelector('#cancelPatientRecord').addEventListener('click', close);
+
+  document.querySelector('#patientPurchaseType').addEventListener('change', event => {
+    if (event.target.value === 'frames_only') {
+      document.querySelector('#patientCheckupFee').value = '0';
+    }
+  });
+
+  document.querySelector('#patientRecordFormElement').addEventListener('submit', event => {
+    savePatientRecord(event, customer, record?.id || null);
+  });
+
+  area.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function savePatientRecord(event, customer, recordId = null) {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = document.querySelector('#savePatientRecord');
+  const values = Object.fromEntries(new FormData(form).entries());
+
+  const numericFields = [
+    'rx_distance_od', 'rx_distance_os', 'rx_near_od', 'rx_near_os',
+    'final_rx_od', 'final_rx_os', 'pupil_distance',
+    'lens_price', 'frame_price', 'contact_price', 'checkup_fee'
+  ];
+
+  numericFields.forEach(key => {
+    values[key] = values[key] === '' ? (key.endsWith('_price') || key === 'checkup_fee' ? 0 : null) : Number(values[key]);
+  });
+
+  if (values.purchase_type === 'frames_only') {
+    values.checkup_fee = 0;
+  }
+
+  values.customer_id = customer.id;
+
+  button.disabled = true;
+  button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving...';
+
+  const result = recordId
+    ? await supabase.from('patient_records')
+        .update(values)
+        .eq('id', recordId)
+        .eq('customer_id', customer.id)
+    : await supabase.from('patient_records').insert(values);
+
+  const { error } = result;
+
+  if (error) {
+    showMessage(`Unable to save examination: ${error.message}`, 'danger');
+    button.disabled = false;
+    button.innerHTML = recordId
+      ? '<i class="bi bi-save"></i> Update Examination'
+      : '<i class="bi bi-save"></i> Save Examination';
+    return;
+  }
+
+  document.querySelector('#patientRecordForm').innerHTML = '';
+  showMessage(
+    recordId
+      ? 'Patient examination record updated successfully.'
+      : 'Patient examination record saved successfully.',
+    'success'
+  );
+  await loadPatientRecords(customer);
+}
+
+async function loadPatientRecords(customer) {
+  const area = document.querySelector('#patientRecordsList');
+  if (!area) return;
+
+  const { data, error } = await supabase
+    .from('patient_records')
+    .select('*')
+    .eq('customer_id', customer.id)
+    .order('exam_date', { ascending: false });
+
+  if (error) {
+    area.innerHTML = `<div class="alert alert-danger">Unable to load patient records: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  if (!data?.length) {
+    area.innerHTML = `
+      <div class="text-center text-muted py-4">
+        <i class="bi bi-clipboard2-pulse fs-2"></i>
+        <p class="mb-0 mt-2">No examination records yet.</p>
+      </div>
+    `;
+    return;
+  }
+
+  area.innerHTML = `
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead>
+          <tr>
+            <th>Exam Date</th>
+            <th>Purchase Type</th>
+            <th>Checkup</th>
+            <th>Fee</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${data.map(record => `
+            <tr>
+              <td>${record.exam_date ? new Date(`${record.exam_date}T00:00:00`).toLocaleDateString('en-PH') : '—'}</td>
+              <td>${esc(record.purchase_type.replaceAll('_', ' '))}</td>
+              <td>${record.checkup_status === 'with_checkup' ? 'With Checkup' : 'Without Checkup'}</td>
+              <td>${peso(record.checkup_fee)}</td>
+              <td>
+                <div class="d-flex flex-wrap gap-2">
+                  <button class="btn btn-sm btn-outline-primary view-patient-record" data-id="${record.id}">
+                    <i class="bi bi-eye"></i> View
+                  </button>
+                  <button class="btn btn-sm btn-outline-warning edit-patient-record" data-id="${record.id}">
+                    <i class="bi bi-pencil-square"></i> Edit
+                  </button>
+                  <button class="btn btn-sm btn-outline-secondary print-patient-record" data-id="${record.id}">
+                    <i class="bi bi-printer"></i> Print Slip
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+    <div class="small text-muted">${data.length} examination record${data.length === 1 ? '' : 's'}</div>
+  `;
+
+  area.querySelectorAll('.edit-patient-record').forEach(button => {
+    button.addEventListener('click', () => {
+      const record = data.find(item => item.id === Number(button.dataset.id));
+      if (record) showPatientRecordForm(customer, record);
+    });
+  });
+
+  area.querySelectorAll('.view-patient-record').forEach(button => {
+    button.addEventListener('click', () => {
+      const record = data.find(item => item.id === Number(button.dataset.id));
+      if (record) printPatientSlip(customer, record, false);
+    });
+  });
+
+  area.querySelectorAll('.print-patient-record').forEach(button => {
+    button.addEventListener('click', () => {
+      const record = data.find(item => item.id === Number(button.dataset.id));
+      if (record) printPatientSlip(customer, record, true);
+    });
+  });
+}
+
+function printPatientSlip(customer, record, autoPrint = true) {
+  const labels = {
+    rx_distance_od: 'RX Distance OD',
+    rx_distance_os: 'RX Distance OS',
+    visual_acuity_distance_od: 'Visual Acuity Distance OD',
+    visual_acuity_distance_os: 'Visual Acuity Distance OS',
+    rx_near_od: 'RX Near OD',
+    rx_near_os: 'RX Near OS',
+    visual_acuity_near_od: 'Visual Acuity Near OD',
+    visual_acuity_near_os: 'Visual Acuity Near OS',
+    final_rx_od: 'Final RX OD',
+    final_rx_os: 'Final RX OS',
+    pupil_distance: 'Pupil Distance (PD)',
+    lens_name: 'Lens Name',
+    lens_price: 'Lens Price',
+    frame_name: 'Frame Name',
+    frame_price: 'Frame Price',
+    contact_rx_distance: 'Contact RX Distance',
+    contact_od: 'Contact OD',
+    contact_os: 'Contact OS',
+    contact_color: 'Contact Color',
+    contact_brand: 'Contact Brand',
+    contact_price: 'Contact Price',
+    management: 'Management',
+    followup_visitation: 'Follow-up Visitation',
+    chief_complaint: 'Chief Complaint',
+    medical_history: 'Medical History'
+  };
+
+  const rows = Object.entries(labels)
+    .filter(([key]) => record[key] !== null && record[key] !== '')
+    .map(([key, label]) => `<tr><th>${esc(label)}</th><td>${esc(record[key])}</td></tr>`)
+    .join('');
+
+  const printWindow = window.open('', '_blank');
+  if (!printWindow) {
+    showMessage('Please allow pop-ups to print the patient slip.', 'warning');
+    return;
+  }
+
+  printWindow.document.write(`
+    <!doctype html>
+    <html>
+    <head>
+      <title>Patient Examination Slip</title>
+      <style>
+        body{font-family:Arial,sans-serif;padding:28px;color:#111}
+        h2,h3{text-align:center;margin:5px}
+        .meta{margin:22px 0;line-height:1.8}
+        table{width:100%;border-collapse:collapse}
+        th,td{border:1px solid #bbb;padding:8px;text-align:left}
+        th{width:38%;background:#f3f3f3}
+        @media print{button{display:none}}
+      </style>
+    </head>
+    <body>
+      <h2>Eye-View Optical Clinic</h2>
+      <h3>Patient Examination Slip</h3>
+      <div class="meta">
+        <strong>Patient:</strong> ${esc(customer.full_name)}<br>
+        <strong>Age:</strong> ${esc(customer.age ?? '—')}<br>
+        <strong>Address:</strong> ${esc(customer.address || '—')}<br>
+        <strong>Contact:</strong> ${esc(customer.phone || '—')}<br>
+        <strong>Occupation:</strong> ${esc(customer.occupation || '—')}<br>
+        <strong>Senior / PWD ID:</strong> ${esc(customer.senior_pwd_id || '—')}<br>
+        <strong>Date Examined:</strong> ${esc(record.exam_date || '—')}
+      </div>
+      <table>
+        ${rows}
+        <tr><th>Purchase Type</th><td>${esc(record.purchase_type.replaceAll('_', ' '))}</td></tr>
+        <tr><th>Checkup Status</th><td>${esc(record.checkup_status.replaceAll('_', ' '))}</td></tr>
+        <tr><th>Checkup Fee</th><td>${peso(record.checkup_fee)}</td></tr>
+      </table>
+      <p style="margin-top:50px">_____________________________<br>Examining Staff</p>
+      ${autoPrint ? '<script>window.onload=()=>window.print();<\/script>' : '<button onclick="window.print()" style="margin-top:20px;padding:10px 18px;cursor:pointer">Print Slip</button>'}
+    </body>
+    </html>
+  `);
+  printWindow.document.close();
 }
 
 function showMessage(message, type) {

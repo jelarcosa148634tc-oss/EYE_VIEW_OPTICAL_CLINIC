@@ -155,7 +155,7 @@ function renderDashboard(profile, data) {
                   <tbody>${data.recent.map(o => `
                     <tr>
                       <td>${escapeHtml(o.order_number || '#' + o.id)}</td>
-                      <td><span class="badge bg-secondary-subtle text-secondary">${escapeHtml(o.status)}</span></td>
+                      <td><span class="badge ${{pending: 'bg-secondary-subtle text-secondary', processing: 'bg-warning-subtle text-warning-emphasis', ready: 'bg-primary-subtle text-primary', completed: 'bg-success-subtle text-success', cancelled: 'bg-secondary-subtle text-secondary'}[String(o.status || 'pending').toLowerCase()] || 'bg-secondary-subtle text-secondary'}">${escapeHtml(o.status)}</span></td>
                       <td>${money(o.total)}</td>
                       <td>${new Date(o.created_at).toLocaleDateString('en-PH')}</td>
                     </tr>`).join('')}
@@ -223,7 +223,47 @@ function renderComingSoon(profile, page) {
   bindSidebar(page => navigateToPage(page, profile));
 }
 
+function renderLoadingPage(profile, page) {
+  const pages = {
+    dashboard: ['Dashboard', 'grid-1x2'],
+    orders: ['Order Management', 'receipt'],
+    repairs: ['Frame Repairs', 'tools'],
+    reports: ['Sales & Reports', 'bar-chart'],
+    products: ['Products', 'box-seam'],
+    inventory: ['Inventory', 'boxes'],
+    customers: ['Customers', 'people'],
+    staff: ['Staff Management', 'person-gear']
+  };
+
+  const [title, icon] = pages[page] || ['Loading', 'hourglass-split'];
+
+  app.innerHTML = `
+    ${renderSidebar(profile, page)}
+    <main class="main-content">
+      <div class="topbar">
+        <div>
+          <button class="mobile-menu-btn" id="menuBtn">
+            <i class="bi bi-list"></i>
+          </button>
+          <h1 class="page-title">${title}</h1>
+          <p class="page-subtitle">EYE-VIEW Optical Clinic Management</p>
+        </div>
+      </div>
+      <div class="content-card text-center py-5">
+        <div class="spinner-border text-primary mb-3" role="status">
+          <span class="visually-hidden">Loading...</span>
+        </div>
+        <h5>Loading ${title}...</h5>
+        <p class="text-muted mb-0">Please wait while we retrieve the latest data.</p>
+      </div>
+    </main>
+  `;
+
+  bindSidebar(nextPage => navigateToPage(nextPage, profile));
+}
+
 async function navigateToPage(page, profile) {
+  renderLoadingPage(profile, page);
   if (page === 'dashboard') {
     const data = await getDashboardData();
     renderDashboard(profile, data);
@@ -293,6 +333,7 @@ async function startApp() {
       return;
     }
 
+    renderLoadingPage(profile, 'dashboard');
     const dashboard = await getDashboardData();
     renderDashboard(profile, dashboard);
   } catch (error) {

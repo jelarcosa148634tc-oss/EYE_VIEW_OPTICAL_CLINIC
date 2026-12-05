@@ -489,10 +489,11 @@ button { cursor: pointer; }
 .customer-order-top small { display:block; color:#8993a1; font-size:11px; margin-top:4px; }
 .customer-order-top strong { font-size:13px; overflow-wrap:anywhere; }
 .order-status { border-radius:20px; padding:5px 9px; font-size:10px; text-transform:capitalize; background:#f0f2f5; color:#647184; }
-.status-pending { background:#fff4df; color:#a56b13; }
-.status-processing { background:#eaf2ff; color:#3267a8; }
-.status-ready,.status-completed { background:#e7f5ee; color:#278052; }
-.status-cancelled { background:#fff0ee; color:#ad5148; }
+.status-pending { background:#f0f2f5; color:#647184; }
+.status-processing { background:#fff4df; color:#a56b13; }
+.status-ready { background:#eaf2ff; color:#3267a8; }
+.status-completed { background:#e7f5ee; color:#278052; }
+.status-cancelled { background:#f0f2f5; color:#647184; }
 .customer-order-items { border-top:1px solid #edf0f4; border-bottom:1px solid #edf0f4; margin:12px 0; padding:9px 0; }
 .customer-order-item { font-size:12px; color:#657184; padding:4px 0; }
 .customer-order-item strong { white-space:nowrap; color:#26364d; }
