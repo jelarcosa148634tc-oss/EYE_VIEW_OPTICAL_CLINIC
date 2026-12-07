@@ -99,6 +99,10 @@ export async function renderOrders(profile, navigate) {
   }
 
   function renderPage() {
+    const previousCustomer = document.querySelector('#orderCustomer')?.value || '';
+    const previousDiscount = document.querySelector('#orderDiscount')?.value ?? '0';
+    const previousNotes = document.querySelector('#orderNotes')?.value || '';
+
     const subtotal = cart.reduce((sum, item) => {
       const product = products.find(p => String(p.id) === String(item.product_id));
       return sum + Number(product?.price || 0) * Number(item.quantity || 0);
@@ -161,7 +165,7 @@ export async function renderOrders(profile, navigate) {
                 <select class="form-select" id="orderCustomer" required>
                   <option value="">Select customer</option>
                   ${customers.map(c => `
-                    <option value="${c.id}">
+                    <option value="${c.id}" ${String(c.id) === String(previousCustomer) ? 'selected' : ''}>
                       ${escapeHtml(c.full_name)}${c.phone ? ' — ' + escapeHtml(c.phone) : ''}
                     </option>
                   `).join('')}
@@ -170,7 +174,7 @@ export async function renderOrders(profile, navigate) {
               </div>
               <div class="col-12 col-md-6">
                 <label class="form-label">Discount (₱)</label>
-                <input class="form-control" id="orderDiscount" type="number" min="0" step="0.01" value="0">
+                <input class="form-control" id="orderDiscount" type="number" min="0" step="0.01" value="${escapeHtml(previousDiscount)}">
               </div>
             </div>
 
@@ -219,7 +223,7 @@ export async function renderOrders(profile, navigate) {
 
             <div class="mb-3">
               <label class="form-label">Notes (Optional)</label>
-              <textarea class="form-control" id="orderNotes" rows="2" placeholder="Additional order details..."></textarea>
+              <textarea class="form-control" id="orderNotes" rows="2" placeholder="Additional order details...">${escapeHtml(previousNotes)}</textarea>
             </div>
 
             <button class="btn btn-primary" type="submit" ${loading || !products.length || !customers.length ? 'disabled' : ''}>

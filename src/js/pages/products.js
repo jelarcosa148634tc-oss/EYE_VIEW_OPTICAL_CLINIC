@@ -189,9 +189,10 @@ function renderTable() {
               data-id="${product.id}" title="Edit">
               <i class="bi bi-pencil"></i>
             </button>
-            <button class="btn btn-sm btn-outline-danger delete-product"
-              data-id="${product.id}" title="Delete">
-              <i class="bi bi-trash"></i>
+            <button class="btn btn-sm ${product.is_active ? 'btn-outline-warning' : 'btn-outline-success'} toggle-product"
+              data-id="${product.id}"
+              title="${product.is_active ? 'Deactivate' : 'Reactivate'}">
+              <i class="bi ${product.is_active ? 'bi-eye-slash' : 'bi-check-circle'}"></i>
             </button>
           </td>
         ` : ''}
@@ -205,8 +206,8 @@ function renderTable() {
     });
   });
 
-  document.querySelectorAll('.delete-product').forEach(button => {
-    button.addEventListener('click', () => deleteProduct(Number(button.dataset.id)));
+  document.querySelectorAll('.toggle-product').forEach(button => {
+    button.addEventListener('click', () => toggleProduct(Number(button.dataset.id)));
   });
 }
 
@@ -593,20 +594,30 @@ async function saveProduct(event) {
   await loadProducts();
 }
 
-async function deleteProduct(id) {
+async function toggleProduct(id) {
   const product = products.find(p => p.id === id);
   if (!product) return;
 
-  if (!confirm(`Delete "${product.name}"? This action cannot be undone.`)) return;
+  const nextStatus = !product.is_active;
+  const action = nextStatus ? 'reactivate' : 'deactivate';
 
-  const { error } = await supabase.from('products').delete().eq('id', id);
+  if (!confirm(`Are you sure you want to ${action} "${product.name}"?`)) return;
+
+  const { error } = await supabase
+    .from('products')
+    .update({ is_active: nextStatus })
+    .eq('id', id);
 
   if (error) {
     showMessage(error.message, 'danger');
     return;
   }
 
-  showMessage('Product deleted successfully.', 'success');
+  showMessage(
+    nextStatus ? 'Product reactivated successfully.' : 'Product deactivated successfully.',
+    'success'
+  );
+
   await loadProducts();
 }
 
