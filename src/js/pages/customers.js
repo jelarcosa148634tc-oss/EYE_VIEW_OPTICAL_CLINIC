@@ -599,6 +599,21 @@ function recordField(label, name, type = 'number', step = '0.25') {
 
 function showPatientRecordForm(customer, record = null) {
   const area = document.querySelector('#patientRecordForm');
+  const eyeConditionOptions = [
+    'Normal',
+    'Myopia (Nearsightedness)',
+    'Hyperopia (Farsightedness)',
+    'Astigmatism',
+    'Presbyopia',
+    'Cataracts',
+    'Glaucoma',
+    'Macular Degeneration',
+    'Retinal Detachment',
+    'Amblyopia (Lazy Eye)',
+    'Conjunctivitis',
+    'Dry Eye Syndrome',
+    'Other'
+  ];
 
   area.innerHTML = `
     <div class="border rounded-3 p-3">
@@ -613,6 +628,32 @@ function showPatientRecordForm(customer, record = null) {
             <label class="form-label">Date Examined</label>
             <input class="form-control" name="exam_date" type="date"
               value="${new Date().toISOString().slice(0, 10)}" required>
+          </div>
+
+          <div class="col-12">
+            <h6 class="text-primary border-bottom pb-2">Eye Conditions</h6>
+            <small class="text-muted d-block mb-2">Select all conditions that apply. Select Normal only when no other listed condition applies.</small>
+            <div class="row g-2">
+              ${eyeConditionOptions.map((condition, index) => `
+                <div class="col-12 col-sm-6 col-lg-4">
+                  <label class="form-check">
+                    <input class="form-check-input eye-condition-option"
+                      type="checkbox" name="eye_conditions" value="${condition}">
+                    <span class="form-check-label">${condition}</span>
+                  </label>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label">Other Eye Condition</label>
+            <input class="form-control" name="other_eye_condition"
+              placeholder="Specify other eye condition">
+          </div>
+          <div class="col-12">
+            <label class="form-label">Examination Findings / Notes</label>
+            <textarea class="form-control" name="examination_findings" rows="3"
+              placeholder="Enter examination findings and observations..."></textarea>
           </div>
 
           <div class="col-12">
@@ -736,13 +777,35 @@ function showPatientRecordForm(customer, record = null) {
     const form = document.querySelector('#patientRecordFormElement');
 
     Object.entries(record).forEach(([key, value]) => {
+      if (key === 'eye_conditions') return;
       const field = form.elements.namedItem(key);
       if (field) field.value = value ?? '';
+    });
+
+    const savedConditions = Array.isArray(record.eye_conditions)
+      ? record.eye_conditions
+      : [];
+
+    form.querySelectorAll('input[name="eye_conditions"]').forEach(input => {
+      input.checked = savedConditions.includes(input.value);
     });
 
     document.querySelector('#savePatientRecord').innerHTML =
       '<i class="bi bi-save"></i> Update Examination';
   }
+
+  area.querySelectorAll('input[name="eye_conditions"]').forEach(input => {
+    input.addEventListener('change', () => {
+      const normal = area.querySelector('input[name="eye_conditions"][value="Normal"]');
+      if (input.value === 'Normal' && input.checked) {
+        area.querySelectorAll('input[name="eye_conditions"]').forEach(option => {
+          if (option !== input) option.checked = false;
+        });
+      } else if (input.checked && normal) {
+        normal.checked = false;
+      }
+    });
+  });
 
   const close = () => { area.innerHTML = ''; };
   document.querySelector('#closePatientRecordForm').addEventListener('click', close);
@@ -767,6 +830,9 @@ async function savePatientRecord(event, customer, recordId = null) {
   const form = event.currentTarget;
   const button = document.querySelector('#savePatientRecord');
   const values = Object.fromEntries(new FormData(form).entries());
+  values.eye_conditions = Array.from(
+    form.querySelectorAll('input[name="eye_conditions"]:checked')
+  ).map(input => input.value);
 
   const numericFields = [
     'rx_distance_od', 'rx_distance_os', 'rx_near_od', 'rx_near_os',
@@ -848,6 +914,7 @@ async function loadPatientRecords(customer) {
             <th>Exam Date</th>
             <th>Purchase Type</th>
             <th>Checkup</th>
+            <th>Eye Conditions</th>
             <th>Fee</th>
             <th>Action</th>
           </tr>
@@ -858,6 +925,7 @@ async function loadPatientRecords(customer) {
               <td>${record.exam_date ? new Date(`${record.exam_date}T00:00:00`).toLocaleDateString('en-PH') : '—'}</td>
               <td>${esc(record.purchase_type.replaceAll('_', ' '))}</td>
               <td>${record.checkup_status === 'with_checkup' ? 'With Checkup' : 'Without Checkup'}</td>
+              <td>${esc((record.eye_conditions || []).join(', ') || '—')}</td>
               <td>${peso(record.checkup_fee)}</td>
               <td>
                 <div class="d-flex flex-wrap gap-2">
@@ -928,12 +996,21 @@ function printPatientSlip(customer, record, autoPrint = true) {
     management: 'Management',
     followup_visitation: 'Follow-up Visitation',
     chief_complaint: 'Chief Complaint',
-    medical_history: 'Medical History'
+    medical_history: 'Medical History',
+    eye_conditions: 'Eye Conditions',
+    other_eye_condition: 'Other Eye Condition',
+    examination_findings: 'Examination Findings / Notes'
   };
 
   const rows = Object.entries(labels)
-    .filter(([key]) => record[key] !== null && record[key] !== '')
-    .map(([key, label]) => `<tr><th>${esc(label)}</th><td>${esc(record[key])}</td></tr>`)
+    .filter(([key]) => {
+      if (key === 'eye_conditions') return Array.isArray(record[key]) && record[key].length > 0;
+      return record[key] !== null && record[key] !== '';
+    })
+    .map(([key, label]) => {
+      const value = Array.isArray(record[key]) ? record[key].join(', ') : record[key];
+      return `<tr><th>${esc(label)}</th><td>${esc(value)}</td></tr>`;
+    })
     .join('');
 
   const printWindow = window.open('', '_blank');
