@@ -70,32 +70,72 @@ export async function renderReports(profile, navigate) {
     movements = results[3].data || [];
   }
 
-  function getMonthlySales() {
-    const labels = [];
-    const values = [];
+  function getPeriodSales() {
     const now = new Date();
+    const completedOrders = orders.filter(o => o.status === 'completed');
 
-    for (let i = 5; i >= 0; i--) {
-      const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const year = date.getFullYear();
-      const month = date.getMonth();
+    if (period === 'daily') {
+      const labels = ['12 AM–6 AM', '6 AM–12 PM', '12 PM–6 PM', '6 PM–12 AM'];
+      const values = [0, 0, 0, 0];
 
-      labels.push(date.toLocaleDateString('en-PH', {
-        month: 'short',
-        year: 'numeric'
-      }));
+      completedOrders.forEach(order => {
+        const date = new Date(order.created_at);
 
-      const total = orders
-        .filter(o => {
-          const d = new Date(o.created_at);
-          return o.status === 'completed' &&
-            d.getFullYear() === year &&
-            d.getMonth() === month;
-        })
-        .reduce((sum, o) => sum + Number(o.total || 0), 0);
+        if (
+          date.getFullYear() === now.getFullYear() &&
+          date.getMonth() === now.getMonth() &&
+          date.getDate() === now.getDate()
+        ) {
+          const bucket = Math.floor(date.getHours() / 6);
+          values[bucket] += Number(order.total || 0);
+        }
+      });
 
-      values.push(total);
+      return { labels, values };
     }
+
+    if (period === 'weekly') {
+      const labels = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      const values = [0, 0, 0, 0, 0, 0, 0];
+      const monday = new Date(now);
+      monday.setHours(0, 0, 0, 0);
+      monday.setDate(monday.getDate() - (monday.getDay() === 0 ? 6 : monday.getDay() - 1));
+
+      completedOrders.forEach(order => {
+        const date = new Date(order.created_at);
+        date.setHours(0, 0, 0, 0);
+        const dayIndex = Math.round((date - monday) / 86400000);
+
+        if (dayIndex >= 0 && dayIndex < 7) {
+          values[dayIndex] += Number(order.total || 0);
+        }
+      });
+
+      return { labels, values };
+    }
+
+    const daysInMonth = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      0
+    ).getDate();
+
+    const labels = Array.from(
+      { length: daysInMonth },
+      (_, index) => String(index + 1)
+    );
+    const values = Array(daysInMonth).fill(0);
+
+    completedOrders.forEach(order => {
+      const date = new Date(order.created_at);
+
+      if (
+        date.getFullYear() === now.getFullYear() &&
+        date.getMonth() === now.getMonth()
+      ) {
+        values[date.getDate() - 1] += Number(order.total || 0);
+      }
+    });
 
     return { labels, values };
   }
@@ -160,7 +200,7 @@ export async function renderReports(profile, navigate) {
       .sort((a, b) => b.quantity - a.quantity)
       .slice(0, 5);
 
-    const monthly = getMonthlySales();
+    const chartSales = getPeriodSales();
 
     app.innerHTML = `
       ${renderSidebar(profile, 'reports')}
@@ -221,8 +261,14 @@ export async function renderReports(profile, navigate) {
           </div>
 
           <div class="content-card mb-4">
-            <h5 class="card-heading">Monthly Sales Performance</h5>
-            <p class="text-muted small">Completed-order totals for the last six months.</p>
+            <h5 class="card-heading">Sales Performance</h5>
+            <p class="text-muted small">${
+              period === 'daily'
+                ? 'Completed sales grouped by 6-hour intervals today.'
+                : period === 'weekly'
+                  ? 'Completed sales grouped by day this week.'
+                  : 'Completed sales grouped by day this month.'
+            }</p>
             <div style="height:300px;position:relative">
               <canvas id="salesChart"></canvas>
             </div>
@@ -370,10 +416,10 @@ export async function renderReports(profile, navigate) {
     salesChart = new Chart(ctx, {
       type: 'bar',
       data: {
-        labels: monthly.labels,
+        labels: chartSales.labels,
         datasets: [{
           label: 'Completed Sales',
-          data: monthly.values,
+          data: chartSales.values,
           borderRadius: 6
         }]
       },
