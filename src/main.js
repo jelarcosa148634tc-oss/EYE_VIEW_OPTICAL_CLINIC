@@ -2,6 +2,7 @@ import './style.css';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import { supabase } from './js/supabase.js';
+import { showAlert as alert } from './js/components/modal.js';
 import { renderLogin } from './js/pages/login.js';
 import { renderProducts } from './js/pages/products.js';
 import { renderInventory } from './js/pages/inventory.js';

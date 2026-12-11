@@ -1,5 +1,6 @@
 import { supabase } from '../supabase.js';
 import { renderSidebar, bindSidebar } from '../components/sidebar.js';
+import { showAlert as alert, showConfirm } from '../components/modal.js';
 
 const app = document.querySelector('#app');
 
@@ -419,7 +420,7 @@ export async function renderOrders(profile, navigate) {
         const newStatus = event.target.value;
         if (!newStatus) return;
 
-        const confirmed = confirm(`Change this order status to ${newStatus}?`);
+        const confirmed = await showConfirm(`Change this order status to ${newStatus}?`);
         if (!confirmed) {
           event.target.value = '';
           return;

@@ -1,5 +1,6 @@
 import { supabase } from '../supabase.js';
 import { renderSidebar, bindSidebar } from '../components/sidebar.js';
+import { showAlert as alert } from '../components/modal.js';
 import Chart from 'chart.js/auto';
 
 const app = document.querySelector('#app');

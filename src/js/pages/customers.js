@@ -1,5 +1,6 @@
 import { supabase } from '../supabase.js';
 import { renderSidebar, bindSidebar } from '../components/sidebar.js';
+import { openModal } from '../components/modal.js';
 
 const app = document.querySelector('#app');
 
@@ -756,7 +757,7 @@ function showPatientRecordForm(customer, record = null) {
           </div>
           <div class="col-12">
             <small class="text-muted">
-              Frames only has a free checkup. Enter the clinic's applicable fee for anti-rad or reading glasses.
+              Choosing Frames Only sets the fee to 0. You can still enter a different fee.
             </small>
           </div>
         </div>
@@ -844,10 +845,6 @@ async function savePatientRecord(event, customer, recordId = null) {
     values[key] = values[key] === '' ? (key.endsWith('_price') || key === 'checkup_fee' ? 0 : null) : Number(values[key]);
   });
 
-  if (values.purchase_type === 'frames_only') {
-    values.checkup_fee = 0;
-  }
-
   values.customer_id = customer.id;
 
   button.disabled = true;
@@ -858,9 +855,12 @@ async function savePatientRecord(event, customer, recordId = null) {
         .update(values)
         .eq('id', recordId)
         .eq('customer_id', customer.id)
+        .select('id')
     : await supabase.from('patient_records').insert(values);
 
-  const { error } = result;
+  const error = result.error || (recordId && !result.data?.length
+    ? { message: 'No record was updated. Check the UPDATE policy on patient_records in Supabase.' }
+    : null);
 
   if (error) {
     showMessage(`Unable to save examination: ${error.message}`, 'danger');
@@ -1012,6 +1012,24 @@ function printPatientSlip(customer, record, autoPrint = true) {
       return `<tr><th>${esc(label)}</th><td>${esc(value)}</td></tr>`;
     })
     .join('');
+
+  if (!autoPrint) {
+    openModal({
+      title: 'Patient Examination Slip',
+      wide: true,
+      confirmText: 'Print Slip',
+      cancelText: 'Close',
+      html: `
+        <p><strong>${esc(customer.full_name)}</strong><br>Date examined: ${esc(record.exam_date || '—')}</p>
+        <table class="table table-sm">
+          ${rows}
+          <tr><th>Purchase Type</th><td>${esc(record.purchase_type.replaceAll('_', ' '))}</td></tr>
+          <tr><th>Checkup Status</th><td>${esc(record.checkup_status.replaceAll('_', ' '))}</td></tr>
+          <tr><th>Checkup Fee</th><td>${peso(record.checkup_fee)}</td></tr>
+        </table>`
+    }).then(print => { if (print) printPatientSlip(customer, record, true); });
+    return;
+  }
 
   const printWindow = window.open('', '_blank');
   if (!printWindow) {

@@ -1,5 +1,6 @@
 import { supabase } from '../supabase.js';
 import { renderSidebar, bindSidebar } from '../components/sidebar.js';
+import { showConfirm } from '../components/modal.js';
 
 const app = document.querySelector('#app');
 
@@ -175,11 +176,15 @@ function renderTable() {
         <td><span class="badge bg-light text-dark">${esc(product.product_type)}</span></td>
         <td>${peso(product.price)}</td>
         <td>
-          ${product.stock_quantity}
-          ${low ? '<span class="badge bg-warning text-dark">Low</span>' : ''}
+          <div class="stock-cell">
+            <strong>${product.stock_quantity}</strong>
+            ${Number(product.stock_quantity) <= 0
+              ? '<span class="pill pill-red">No Stock</span>'
+              : low ? '<span class="pill pill-amber">Low Stock</span>' : ''}
+          </div>
         </td>
         <td>
-          <span class="badge ${product.is_active ? 'bg-success' : 'bg-secondary'}">
+          <span class="pill ${product.is_active ? 'pill-green' : 'pill-gray'}">
             ${product.is_active ? 'Active' : 'Inactive'}
           </span>
         </td>
@@ -451,8 +456,9 @@ async function deleteCategory(categoryId) {
   const category = categories.find(item => item.id === categoryId);
   if (!category) return;
 
-  if (!window.confirm(
-    `Delete the category "${category.name}"? This action cannot be undone.`
+  if (!await showConfirm(
+    `Delete the category "${category.name}"? This action cannot be undone.`,
+    { title: 'Delete category', tone: 'danger', confirmText: 'Delete' }
   )) return;
 
   const button = document.querySelector(
@@ -601,7 +607,10 @@ async function toggleProduct(id) {
   const nextStatus = !product.is_active;
   const action = nextStatus ? 'reactivate' : 'deactivate';
 
-  if (!confirm(`Are you sure you want to ${action} "${product.name}"?`)) return;
+  if (!await showConfirm(`Are you sure you want to ${action} "${product.name}"?`, {
+    title: `${nextStatus ? 'Reactivate' : 'Deactivate'} product`,
+    confirmText: nextStatus ? 'Reactivate' : 'Deactivate'
+  })) return;
 
   const { error } = await supabase
     .from('products')

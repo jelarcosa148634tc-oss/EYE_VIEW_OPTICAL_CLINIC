@@ -1,5 +1,6 @@
 import { supabase } from '../supabase.js';
 import { renderSidebar, bindSidebar } from '../components/sidebar.js';
+import { showAlert as alert, showConfirm } from '../components/modal.js';
 
 const app = document.querySelector('#app');
 
@@ -294,7 +295,7 @@ export async function renderRepairs(profile, navigate) {
         const repair = repairs.find(r => r.id === repairId);
         if (!repair) return;
 
-        const confirmed = confirm(
+        const confirmed = await showConfirm(
           `Update repair status to "${statusInfo[newStatus].label}"?`
         );
 
