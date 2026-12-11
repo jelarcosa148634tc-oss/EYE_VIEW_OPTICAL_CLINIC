@@ -36,7 +36,7 @@ function renderShell() {
     <header class="shop-header">
       <div class="shop-container header-inner">
         <a href="customer.html" class="brand">
-          <img src="public/eye-view-logo.jpg" alt="Eye-View Clinic">
+          <img src="/src/assets/eye-view-logo.jpg" alt="Eye-View Clinic">
           <span>Eye-View <small>OPTICAL CLINIC</small></span>
         </a>
 
