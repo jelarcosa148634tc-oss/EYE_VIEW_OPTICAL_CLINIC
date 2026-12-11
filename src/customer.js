@@ -2,6 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import './customer.css';
+import eyeViewLogo from './assets/eye-view-logo.jpg';
+import heroImage from './assets/hero.png';
 
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
@@ -36,7 +38,7 @@ function renderShell() {
     <header class="shop-header">
       <div class="shop-container header-inner">
         <a href="customer.html" class="brand">
-          <img src="public/eye-view-logo.jpg" alt="Eye-View Clinic">
+          <img src="${eyeViewLogo}" alt="Eye-View Clinic">
           <span>Eye-View <small>OPTICAL CLINIC</small></span>
         </a>
 
@@ -61,7 +63,7 @@ function renderShell() {
           </div>
 
           <div class="hero-image">
-            <img src="/src/assets/hero.png" alt="Eye-View eyewear collection">
+            <img src="${heroImage}" alt="Eye-View eyewear collection">
           </div>
         </div>
       </section>
