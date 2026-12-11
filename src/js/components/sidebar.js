@@ -1,4 +1,4 @@
-import eyeViewLogo from '../../assets/eye-view-logo.jpg';
+import eyeViewLogo from '../../public/eye-view-logo.jpg';
 
 let controller;
 

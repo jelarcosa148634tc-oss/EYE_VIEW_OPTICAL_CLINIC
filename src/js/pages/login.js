@@ -1,5 +1,5 @@
 import { supabase } from '../supabase.js';
-import eyeViewLogo from '../../assets/eye-view-logo.jpg';
+import eyeViewLogo from '../../public/eye-view-logo.jpg';
 import { renderStaffRegistration } from './register.js';
 
 export function renderLogin() {
