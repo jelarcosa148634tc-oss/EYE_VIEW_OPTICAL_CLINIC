@@ -2,8 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import './customer.css';
-import eyeViewLogo from './assets/eye-view-logo.jpg';
-import heroImage from './assets/hero.png';
+import eyeViewLogo from '/eye-view-logo.jpg';
+import heroImage from '/hero.png';
 
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
