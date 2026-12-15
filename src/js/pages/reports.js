@@ -16,19 +16,29 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({
 
 let salesChart = null;
 
-function getRange(period) {
+function getRange(period, customStart, customEnd) {
   const now = new Date();
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
 
-  if (period === 'daily') {
-    return { start, end: now };
-  }
+  if (period === 'daily') return { start, end: now };
 
   if (period === 'weekly') {
     const day = start.getDay();
     start.setDate(start.getDate() - (day === 0 ? 6 : day - 1));
     return { start, end: now };
+  }
+
+  if (period === 'yearly') {
+    start.setMonth(0, 1);
+    return { start, end: now };
+  }
+
+  if (period === 'custom') {
+    return {
+      start: new Date(customStart),
+      end: new Date(customEnd)
+    };
   }
 
   start.setDate(1);
@@ -46,6 +56,13 @@ export async function renderReports(profile, navigate) {
   let products = [];
   let movements = [];
   let period = 'monthly';
+  const localDateTime = date => {
+    const pad = value => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+  const initialNow = new Date();
+  let customStart = localDateTime(new Date(initialNow.getFullYear(), initialNow.getMonth(), 1));
+  let customEnd = localDateTime(initialNow);
 
   async function loadData() {
     const results = await Promise.all([
@@ -71,9 +88,109 @@ export async function renderReports(profile, navigate) {
     movements = results[3].data || [];
   }
 
-  function getPeriodSales() {
-    const now = new Date();
+  function getPeriodSales(range) {
     const completedOrders = orders.filter(o => o.status === 'completed');
+
+    if (period === 'yearly') {
+      const year = range.start.getFullYear();
+      const labels = ['January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'];
+      const values = Array(12).fill(0);
+
+      completedOrders.forEach(order => {
+        const date = new Date(order.created_at);
+        if (date.getFullYear() === year) {
+          values[date.getMonth()] += Number(order.total || 0);
+        }
+      });
+
+      return { labels, values };
+    }
+
+    if (period === 'custom') {
+      const duration = range.end - range.start;
+      let cursor = new Date(range.start);
+      let last = new Date(range.end);
+      let labels = [];
+      let values = [];
+      let keys = [];
+
+      if (duration <= 48 * 60 * 60 * 1000) {
+        cursor.setMinutes(0, 0, 0);
+        last.setMinutes(0, 0, 0);
+
+        while (cursor <= last) {
+          keys.push(cursor.getTime());
+          labels.push(cursor.toLocaleString('en-PH', {
+            month: 'short', day: 'numeric', hour: 'numeric'
+          }));
+          cursor.setHours(cursor.getHours() + 1);
+        }
+
+        values = Array(keys.length).fill(0);
+
+        completedOrders.forEach(order => {
+          const date = new Date(order.created_at);
+          if (isWithin(date, range)) {
+            date.setMinutes(0, 0, 0);
+            const index = keys.indexOf(date.getTime());
+            if (index !== -1) values[index] += Number(order.total || 0);
+          }
+        });
+      } else if (duration <= 90 * 24 * 60 * 60 * 1000) {
+        cursor.setHours(0, 0, 0, 0);
+        last.setHours(0, 0, 0, 0);
+
+        const keyOf = date =>
+          `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+
+        while (cursor <= last) {
+          keys.push(keyOf(cursor));
+          labels.push(cursor.toLocaleDateString('en-PH', {
+            month: 'short', day: 'numeric'
+          }));
+          cursor.setDate(cursor.getDate() + 1);
+        }
+
+        values = Array(keys.length).fill(0);
+
+        completedOrders.forEach(order => {
+          const date = new Date(order.created_at);
+          if (isWithin(date, range)) {
+            const index = keys.indexOf(keyOf(date));
+            if (index !== -1) values[index] += Number(order.total || 0);
+          }
+        });
+      } else {
+        cursor.setDate(1);
+        cursor.setHours(0, 0, 0, 0);
+        last.setDate(1);
+        last.setHours(0, 0, 0, 0);
+
+        const keyOf = date =>
+          `${date.getFullYear()}-${date.getMonth()}`;
+
+        while (cursor <= last) {
+          keys.push(keyOf(cursor));
+          labels.push(cursor.toLocaleDateString('en-PH', {
+            month: 'short', year: 'numeric'
+          }));
+          cursor.setMonth(cursor.getMonth() + 1);
+        }
+
+        values = Array(keys.length).fill(0);
+
+        completedOrders.forEach(order => {
+          const date = new Date(order.created_at);
+          if (isWithin(date, range)) {
+            const index = keys.indexOf(keyOf(date));
+            if (index !== -1) values[index] += Number(order.total || 0);
+          }
+        });
+      }
+
+      return { labels, values };
+    }
 
     if (period === 'daily') {
       const labels = ['12 AM–6 AM', '6 AM–12 PM', '12 PM–6 PM', '6 PM–12 AM'];
@@ -81,12 +198,7 @@ export async function renderReports(profile, navigate) {
 
       completedOrders.forEach(order => {
         const date = new Date(order.created_at);
-
-        if (
-          date.getFullYear() === now.getFullYear() &&
-          date.getMonth() === now.getMonth() &&
-          date.getDate() === now.getDate()
-        ) {
+        if (isWithin(date, range)) {
           const bucket = Math.floor(date.getHours() / 6);
           values[bucket] += Number(order.total || 0);
         }
@@ -96,18 +208,14 @@ export async function renderReports(profile, navigate) {
     }
 
     if (period === 'weekly') {
-      const labels = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-      const values = [0, 0, 0, 0, 0, 0, 0];
-      const monday = new Date(now);
-      monday.setHours(0, 0, 0, 0);
-      monday.setDate(monday.getDate() - (monday.getDay() === 0 ? 6 : monday.getDay() - 1));
+      const labels = ['Monday', 'Tuesday', 'Wednesday', 'Thursday',
+        'Friday', 'Saturday', 'Sunday'];
+      const values = Array(7).fill(0);
 
       completedOrders.forEach(order => {
         const date = new Date(order.created_at);
-        date.setHours(0, 0, 0, 0);
-        const dayIndex = Math.round((date - monday) / 86400000);
-
-        if (dayIndex >= 0 && dayIndex < 7) {
+        if (isWithin(date, range)) {
+          const dayIndex = (date.getDay() + 6) % 7;
           values[dayIndex] += Number(order.total || 0);
         }
       });
@@ -116,24 +224,19 @@ export async function renderReports(profile, navigate) {
     }
 
     const daysInMonth = new Date(
-      now.getFullYear(),
-      now.getMonth() + 1,
+      range.start.getFullYear(),
+      range.start.getMonth() + 1,
       0
     ).getDate();
 
-    const labels = Array.from(
-      { length: daysInMonth },
-      (_, index) => String(index + 1)
+    const labels = Array.from({ length: daysInMonth }, (_, index) =>
+      String(index + 1)
     );
     const values = Array(daysInMonth).fill(0);
 
     completedOrders.forEach(order => {
       const date = new Date(order.created_at);
-
-      if (
-        date.getFullYear() === now.getFullYear() &&
-        date.getMonth() === now.getMonth()
-      ) {
+      if (isWithin(date, range)) {
         values[date.getDate() - 1] += Number(order.total || 0);
       }
     });
@@ -142,7 +245,7 @@ export async function renderReports(profile, navigate) {
   }
 
   function renderPage() {
-    const range = getRange(period);
+    const range = getRange(period, customStart, customEnd);
     const periodOrders = orders.filter(o => isWithin(o.created_at, range));
     const completed = periodOrders.filter(o => o.status === 'completed');
     const pending = periodOrders.filter(o =>
@@ -201,7 +304,7 @@ export async function renderReports(profile, navigate) {
       .sort((a, b) => b.quantity - a.quantity)
       .slice(0, 5);
 
-    const chartSales = getPeriodSales();
+    const chartSales = getPeriodSales(range);
 
     app.innerHTML = `
       ${renderSidebar(profile, 'reports')}
@@ -235,7 +338,25 @@ export async function renderReports(profile, navigate) {
               <option value="daily" ${period === 'daily' ? 'selected' : ''}>Today</option>
               <option value="weekly" ${period === 'weekly' ? 'selected' : ''}>This Week</option>
               <option value="monthly" ${period === 'monthly' ? 'selected' : ''}>This Month</option>
+              <option value="yearly" ${period === 'yearly' ? 'selected' : ''}>This Year</option>
+              <option value="custom" ${period === 'custom' ? 'selected' : ''}>Custom Date & Time</option>
             </select>
+          </div>
+
+          ${period === 'custom' ? `
+            <div class="row g-3 mt-2">
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="customStart">Start Date & Time</label>
+                <input class="form-control" type="datetime-local" id="customStart"
+                  value="${escapeHtml(customStart)}">
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="customEnd">End Date & Time</label>
+                <input class="form-control" type="datetime-local" id="customEnd"
+                  value="${escapeHtml(customEnd)}">
+              </div>
+            </div>
+          ` : ''}
           </div>
         </div>
 
@@ -455,6 +576,31 @@ export async function renderReports(profile, navigate) {
       period = event.target.value;
       renderPage();
     });
+
+    const updateCustomRange = () => {
+      const startValue = document.querySelector('#customStart')?.value;
+      const endValue = document.querySelector('#customEnd')?.value;
+
+      if (!startValue || !endValue) return;
+
+      const startDate = new Date(startValue);
+      const endDate = new Date(endValue);
+
+      if (Number.isNaN(startDate.getTime()) ||
+          Number.isNaN(endDate.getTime()) ||
+          endDate < startDate) {
+        alert('Please select a valid end date and time that is not earlier than the start.');
+        renderPage();
+        return;
+      }
+
+      customStart = startValue;
+      customEnd = endValue;
+      renderPage();
+    };
+
+    document.querySelector('#customStart')?.addEventListener('change', updateCustomRange);
+    document.querySelector('#customEnd')?.addEventListener('change', updateCustomRange);
 
     document.querySelector('#refreshReports')?.addEventListener('click', async () => {
       try {
