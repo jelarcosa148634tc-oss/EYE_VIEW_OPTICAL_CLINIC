@@ -3,7 +3,7 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import './customer.css';
 import eyeViewLogo from '/eye-view-logo.jpg';
-import heroImage from '/hero.png';
+const heroImage = '/eye-exam.png';
 
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
